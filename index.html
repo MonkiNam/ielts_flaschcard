@@ -4127,11 +4127,11 @@ createApp({
     const shuffle = (arr) => { const a = [...arr];
       for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
       return a; };
-    const SESSION_SIZE = 20;
+    const SESSION_SIZE = 10;   // mỗi lần học / làm bài tối đa 10 từ
     let sessionTotal = 0, retriedSet = new Set();
     const startSmart = (words) => {
       if (!words.length) return;
-      const target = Math.min(SESSION_SIZE, words.length);   // bộ ít hơn 20 từ thì học hết bộ
+      const target = Math.min(SESSION_SIZE, words.length);   // bộ ít hơn 10 từ thì học hết bộ
       const due = words.filter(w => progOf(w)?.seen && isDue(progOf(w))).sort((a, b) => progOf(a).dueDate - progOf(b).dueDate);
       const fresh = shuffle(words.filter(w => !progOf(w)?.seen));
       let list = [...due, ...fresh].slice(0, target);
@@ -4154,18 +4154,18 @@ createApp({
       if (mode === 'smart') { startSmart(words); }
       else if (mode === 'classic') { extraPractice.value = false; padCount.value = 0; studyList.value = [...words]; currentCardIndex.value = 0; isFlipped.value = false; currentScreen.value = 'study_flashcard'; }
       else if (mode === 'quiz') {
-        quizQuestions.value = orderForMode('quiz', words).map(w => {
+        quizQuestions.value = orderForMode('quiz', words).slice(0, SESSION_SIZE).map(w => {
           const defs = [...new Set(activeTopicWords.value.filter(o => o.key !== w.key && o.definition !== w.definition).map(o => o.definition))];
           const distractors = shuffle(defs).slice(0, 3);
           return { word: w, options: shuffle([w.definition, ...distractors]) };
         });
         quizIndex.value = 0; quizAnswered.value = false; quizScore.value = 0; currentScreen.value = 'quiz';
       } else if (mode === 'typing') {
-        typingList.value = orderForMode('typing', words);
+        typingList.value = orderForMode('typing', words).slice(0, SESSION_SIZE);
         typingIndex.value = 0; typingInput.value = ''; typingChecked.value = false; typingIsCorrect.value = false; typingRetried.value = false; typingLastChecked.value = ''; sessionCorrectCount.value = 0; currentScreen.value = 'typing';
         nextTick(() => { if (typingInputRef.value) typingInputRef.value.focus(); });
       } else if (mode === 'sentence') {
-        sentenceList.value = orderForMode('sentence', words);
+        sentenceList.value = orderForMode('sentence', words).slice(0, SESSION_SIZE);
         sentenceIndex.value = 0; sessionCorrectCount.value = 0; setupSentenceQuestion(); currentScreen.value = 'sentence';
       }
     };
