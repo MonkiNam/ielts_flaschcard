@@ -35,6 +35,7 @@
   .fa-chevron-right::before{content:"›"}
   .fa-chevron-left::before{content:"‹"}
   .fa-volume-high::before{content:"🔊"}
+  .fa-microphone::before{content:"🎤"}
   .fa-hand-pointer::before{content:"👆"}
   .fa-lightbulb::before{content:"💡"}
   .fa-keyboard::before{content:"⌨"}
@@ -224,15 +225,15 @@
           <div><h3 class="font-extrabold text-sm leading-tight">Xem thẻ Classic</h3><p class="text-slate-400 text-[10px] font-normal mt-0.5">Xem tự do tất cả từ vựng</p></div>
         </button>
         <button @click="startStudy('quiz')" class="ui-press p-4 bg-white border border-slate-200/80 hover:border-indigo-300 text-slate-800 rounded-2xl text-left flex flex-col justify-between h-28 transition shadow-sm">
-          <i class="fa-solid fa-list-check text-xl text-indigo-600"></i>
+          <div class="flex items-start justify-between w-full"><i class="fa-solid fa-list-check text-xl text-indigo-600"></i><span v-if="modeStat('quiz').done" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" :class="modeStat('quiz').done === modeStat('quiz').total ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-50 text-indigo-600'">{{ modeStat('quiz').done === modeStat('quiz').total ? '✓ ' : '' }}{{ modeStat('quiz').done }}/{{ modeStat('quiz').total }}</span></div>
           <div><h3 class="font-extrabold text-sm leading-tight">Trắc nghiệm (1-4)</h3><p class="text-slate-400 text-[10px] font-normal mt-0.5">Chọn nghĩa, gõ 1-4</p></div>
         </button>
         <button @click="startStudy('typing')" class="ui-press p-4 bg-white border border-slate-200/80 hover:border-indigo-300 text-slate-800 rounded-2xl text-left flex flex-col justify-between h-28 transition shadow-sm">
-          <i class="fa-solid fa-pen-to-square text-xl text-indigo-600"></i>
+          <div class="flex items-start justify-between w-full"><i class="fa-solid fa-pen-to-square text-xl text-indigo-600"></i><span v-if="modeStat('typing').done" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" :class="modeStat('typing').done === modeStat('typing').total ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-50 text-indigo-600'">{{ modeStat('typing').done === modeStat('typing').total ? '✓ ' : '' }}{{ modeStat('typing').done }}/{{ modeStat('typing').total }}</span></div>
           <div><h3 class="font-extrabold text-sm leading-tight">Viết lại</h3><p class="text-slate-400 text-[10px] font-normal mt-0.5">Gõ lại từ tiếng Anh</p></div>
         </button>
         <button @click="startStudy('sentence')" class="ui-press p-4 bg-white border border-slate-200/80 hover:border-indigo-300 text-slate-800 rounded-2xl text-left flex flex-col justify-between h-28 transition shadow-sm">
-          <i class="fa-solid fa-cubes text-xl text-emerald-600"></i>
+          <div class="flex items-start justify-between w-full"><i class="fa-solid fa-cubes text-xl text-emerald-600"></i><span v-if="modeStat('sentence').done" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" :class="modeStat('sentence').done === modeStat('sentence').total ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-50 text-indigo-600'">{{ modeStat('sentence').done === modeStat('sentence').total ? '✓ ' : '' }}{{ modeStat('sentence').done }}/{{ modeStat('sentence').total }}</span></div>
           <div><h3 class="font-extrabold text-sm leading-tight">Xếp câu tiếng Anh</h3><p class="text-slate-400 text-[10px] font-normal mt-0.5">Ghép các ô từ thành câu</p></div>
         </button>
       </div>
@@ -314,6 +315,11 @@
         {{ micOn ? 'Đang nghe · bấm để tắt mic' : 'Bấm để luyện nói' }}
       </button>
 
+      <button v-if="currentCard?.example" @click="speak(currentCard.example)" class="ui-press w-full py-2.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 shadow-sm">
+        <span class="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-volume-high text-sm"></i></span>
+        Nghe câu ví dụ
+      </button>
+
       <div v-if="studyMode === 'classic'" class="grid grid-cols-2 gap-3 pt-2">
         <button @click="prevClassicCard" :disabled="currentCardIndex === 0 || isSwiping" class="py-3.5 px-3 bg-slate-200 hover:bg-slate-300 disabled:opacity-40 text-slate-800 font-extrabold text-xs rounded-2xl transition"><i class="fa-solid fa-chevron-left mr-1"></i> Từ trước</button>
         <button @click="nextClassicCard" :disabled="isSwiping" class="py-3.5 px-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-extrabold text-xs rounded-2xl transition shadow-md">{{ currentCardIndex === studyList.length - 1 ? 'Hoàn tất' : 'Từ tiếp' }} <i class="fa-solid fa-chevron-right ml-1"></i></button>
@@ -332,7 +338,7 @@
     <div v-if="currentScreen === 'quiz'" class="space-y-4 animate-fade-in flex-1 flex flex-col justify-between">
       <div class="flex justify-between items-center text-slate-500 text-xs font-bold">
         <span>Câu {{ quizIndex + 1 }}/{{ quizQuestions.length }}</span>
-        <span class="text-indigo-600"><i class="fa-solid fa-keyboard mr-1"></i>Bấm phím 1 - 4 để chọn</span>
+        <span class="text-emerald-600">✓ Đã đúng {{ modeStat('quiz').done }}/{{ modeStat('quiz').total }}<span class="text-indigo-600 hidden sm:inline"> · <i class="fa-solid fa-keyboard mr-1"></i>Bấm phím 1 - 4</span></span>
       </div>
       <div class="space-y-4 my-auto">
         <div class="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm text-center space-y-2">
@@ -356,7 +362,7 @@
 
     <!-- 6. TYPING -->
     <div v-if="currentScreen === 'typing'" class="space-y-4 animate-fade-in flex-1 flex flex-col justify-between">
-      <div class="flex justify-between items-center text-slate-500 text-xs font-bold"><span>Từ {{ typingIndex + 1 }}/{{ typingList.length }}</span><span>Viết lại</span></div>
+      <div class="flex justify-between items-center text-slate-500 text-xs font-bold"><span>Từ {{ typingIndex + 1 }}/{{ typingList.length }}</span><span class="text-emerald-600">✓ Đã đúng {{ modeStat('typing').done }}/{{ modeStat('typing').total }}</span></div>
       <div class="space-y-4 my-auto">
         <div class="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm text-center space-y-2">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Gõ từ tiếng Anh có nghĩa:</span>
@@ -381,7 +387,7 @@
 
     <!-- 7. SENTENCE -->
     <div v-if="currentScreen === 'sentence'" class="space-y-4 animate-fade-in flex-1 flex flex-col justify-between">
-      <div class="flex justify-between items-center text-slate-500 text-xs font-bold"><span>Câu {{ sentenceIndex + 1 }}/{{ sentenceList.length }}</span><span>Xếp câu tiếng Anh</span></div>
+      <div class="flex justify-between items-center text-slate-500 text-xs font-bold"><span>Câu {{ sentenceIndex + 1 }}/{{ sentenceList.length }}</span><span class="text-emerald-600">✓ Đã đúng {{ modeStat('sentence').done }}/{{ modeStat('sentence').total }}</span></div>
       <div class="space-y-4 my-auto">
         <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-sm space-y-2 text-center">
           <div class="flex items-center justify-center gap-2 text-emerald-600 text-xs font-black uppercase tracking-wider"><i class="fa-solid fa-language text-base"></i><span>Dịch câu này sang tiếng Anh:</span></div>
@@ -3825,7 +3831,9 @@ createApp({
 
     // ===== LƯU TRỮ + SRS (dùng chung mọi chế độ) =====
     const DAY = 86400000, MASTERED_DAYS = 21;
-    const KEY_PROGRESS = 'ielts_v2_progress', KEY_STREAK = 'ielts_v2_streak';
+    const KEY_PROGRESS = 'ielts_v2_progress', KEY_STREAK = 'ielts_v2_streak', KEY_MODES = 'ielts_v2_modes';
+    const emptyModes = () => ({ quiz: {}, typing: {}, sentence: {} });
+    const modeDone = ref(emptyModes());   // kết quả lần làm đầu của từng từ ở mỗi bài: 1 = đúng, 0 = sai
     const dayStr = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const progOf = w => userProgress.value[w?.key];
@@ -3835,10 +3843,17 @@ createApp({
     const loadProgress = () => {
       try {
         const p = localStorage.getItem(KEY_PROGRESS); if (p) userProgress.value = JSON.parse(p);
+        const md = localStorage.getItem(KEY_MODES); modeDone.value = Object.assign(emptyModes(), md ? JSON.parse(md) : {});
         const s = JSON.parse(localStorage.getItem(KEY_STREAK) || 'null');
         streakDays.value = s && (s.lastDate === dayStr(0) || s.lastDate === dayStr(-1)) ? s.days : 0;
       } catch (e) { console.error(e); }
     };
+    const saveModes = () => { try { localStorage.setItem(KEY_MODES, JSON.stringify(modeDone.value)); } catch (e) { console.error(e); } };
+    const recordMode = (mode, key, correct) => { if (!modeDone.value[mode]) modeDone.value[mode] = {}; modeDone.value[mode][key] = correct ? 1 : 0; saveModes(); };
+    const modeWords = () => activeSet.value ? activeSet.value.words : activeTopicWords.value;
+    const modeStat = (mode) => { const ws = modeWords(), m = modeDone.value[mode] || {}; return { done: ws.filter(w => m[w.key] === 1).length, total: ws.length }; };
+    // chưa làm hoặc làm sai thì lên trước, đã đúng thì xuống sau (mỗi nhóm vẫn xáo ngẫu nhiên)
+    const orderForMode = (mode, ws) => { const m = modeDone.value[mode] || {}; return [...shuffle(ws.filter(w => m[w.key] !== 1)), ...shuffle(ws.filter(w => m[w.key] === 1))]; };
     const saveProgress = () => {
       try {
         localStorage.setItem(KEY_PROGRESS, JSON.stringify(userProgress.value));
@@ -3863,7 +3878,7 @@ createApp({
       p.seen = true; userProgress.value[term] = p; saveProgress();
     };
     const exportProgress = () => {
-      const data = { v: 2, progress: userProgress.value, streak: JSON.parse(localStorage.getItem(KEY_STREAK) || 'null') };
+      const data = { v: 2, progress: userProgress.value, streak: JSON.parse(localStorage.getItem(KEY_STREAK) || 'null'), modes: modeDone.value };
       const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
       const link = document.createElement('a'); link.href = url; link.download = `tien-do-ielts-${dayStr()}.json`;
       link.click(); URL.revokeObjectURL(url);
@@ -3877,6 +3892,7 @@ createApp({
         if (!confirm('Nhập file sẽ ghi đè tiến độ hiện tại. Tiếp tục?')) return;
         localStorage.setItem(KEY_PROGRESS, JSON.stringify(d.progress));
         if (d.streak) localStorage.setItem(KEY_STREAK, JSON.stringify(d.streak));
+        if (d.modes && typeof d.modes === 'object') localStorage.setItem(KEY_MODES, JSON.stringify(d.modes)); else localStorage.removeItem(KEY_MODES);
         loadProgress();
       } catch (e) { alert('File không hợp lệ.'); } };
       r.readAsText(f); ev.target.value = '';
@@ -4043,7 +4059,7 @@ createApp({
       passTimer = setTimeout(() => { if (currentCard.value && currentCard.value.key === key) micAdvance(); }, 1000);
     };
     const onMicResult = (e) => {
-      if (currentScreen.value !== 'study_flashcard' || isFlipped.value || isSwiping.value || micHold) return;
+      if (currentScreen.value !== 'study_flashcard' || isSwiping.value || micHold) return;   // mặt trước hay mặt nghĩa đều nhận dạng
       const card = currentCard.value; if (!card || !card.term) return;
       if (speakResult.value && speakResult.value.pass) return;
       let interim = '';
@@ -4138,18 +4154,18 @@ createApp({
       if (mode === 'smart') { startSmart(words); }
       else if (mode === 'classic') { extraPractice.value = false; padCount.value = 0; studyList.value = [...words]; currentCardIndex.value = 0; isFlipped.value = false; currentScreen.value = 'study_flashcard'; }
       else if (mode === 'quiz') {
-        quizQuestions.value = shuffle(words).map(w => {
+        quizQuestions.value = orderForMode('quiz', words).map(w => {
           const defs = [...new Set(activeTopicWords.value.filter(o => o.key !== w.key && o.definition !== w.definition).map(o => o.definition))];
           const distractors = shuffle(defs).slice(0, 3);
           return { word: w, options: shuffle([w.definition, ...distractors]) };
         });
         quizIndex.value = 0; quizAnswered.value = false; quizScore.value = 0; currentScreen.value = 'quiz';
       } else if (mode === 'typing') {
-        typingList.value = shuffle(words);
+        typingList.value = orderForMode('typing', words);
         typingIndex.value = 0; typingInput.value = ''; typingChecked.value = false; typingIsCorrect.value = false; typingRetried.value = false; typingLastChecked.value = ''; sessionCorrectCount.value = 0; currentScreen.value = 'typing';
         nextTick(() => { if (typingInputRef.value) typingInputRef.value.focus(); });
       } else if (mode === 'sentence') {
-        sentenceList.value = shuffle(words);
+        sentenceList.value = orderForMode('sentence', words);
         sentenceIndex.value = 0; sessionCorrectCount.value = 0; setupSentenceQuestion(); currentScreen.value = 'sentence';
       }
     };
@@ -4182,6 +4198,7 @@ createApp({
       const isCorrect = option === currentQuizQuestion.value.word.definition;
       if (isCorrect) quizScore.value++;
       applyReview(currentQuizQuestion.value.word.key, isCorrect ? 'good' : 'again');
+      recordMode('quiz', currentQuizQuestion.value.word.key, isCorrect);
       speak(currentQuizQuestion.value.word.term);
     };
     const getQuizOptionClass = (option) => {
@@ -4206,6 +4223,7 @@ createApp({
         typingIsCorrect.value = typed === target;
         if (typingIsCorrect.value) sessionCorrectCount.value++;
         applyReview(currentTypingWord.value.key, typingIsCorrect.value ? 'good' : 'again');
+        recordMode('typing', currentTypingWord.value.key, typingIsCorrect.value);
         speak(currentTypingWord.value.term);
       } else if (!typingIsCorrect.value && typed !== typingLastChecked.value) {   // sai rồi gõ lại: chấm lại, không tính điểm
         typingRetried.value = true; typingLastChecked.value = typed;
@@ -4245,6 +4263,7 @@ createApp({
         sentenceIsCorrect.value = mine === target;
         if (sentenceIsCorrect.value) sessionCorrectCount.value++;
         applyReview(currentSentenceItem.value.key, sentenceIsCorrect.value ? 'good' : 'again');
+        recordMode('sentence', currentSentenceItem.value.key, sentenceIsCorrect.value);
         speak(currentSentenceItem.value.example);
       } else if (!sentenceIsCorrect.value && mine !== sentenceLastChecked.value) {   // sai rồi xếp lại: chấm lại, không tính điểm
         sentenceRetried.value = true; sentenceLastChecked.value = mine;
@@ -4278,7 +4297,7 @@ createApp({
       typingList, typingIndex, currentTypingWord, typingInput, typingChecked, typingIsCorrect, typingRetried, typingCanRecheck, typingInputRef, getWordHint, checkTyping,
       sentenceList, sentenceIndex, currentSentenceItem, wordBank, selectedWords, sentenceChecked, sentenceIsCorrect, sentenceRetried, sentenceCanRecheck, pickWord, removeSelectedWord,
       handleSentenceSubmit, summaryStats, exportProgress, importProgress, extraPractice, padCount, progressCards, speechMsg,
-      micOn, micListening, speakResult, speakTries, liveText, toggleMic, micAdvance };
+      micOn, micListening, speakResult, speakTries, liveText, toggleMic, micAdvance, modeStat };
   }
 }).mount('#app');
 </script>
