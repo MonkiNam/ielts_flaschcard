@@ -300,13 +300,13 @@
 
       <div v-if="micOn" class="border-2 rounded-2xl px-4 py-3 text-center space-y-1.5 shadow-sm transition-colors" :class="speakResult && speakResult.pass && !liveText ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'">
         <div class="min-h-[2.75rem] flex items-center justify-center">
-          <span v-if="liveText" class="text-2xl font-black text-indigo-600 break-words">{{ liveText }}<span class="animate-pulse">…</span></span>
-          <span v-else-if="speakResult && speakResult.pass" class="text-2xl font-black text-emerald-600 break-words">{{ speakResult.heard }} <i class="fa-solid fa-circle-check text-xl"></i></span>
-          <span v-else-if="speakResult" class="text-2xl font-black text-rose-500 break-words">{{ speakResult.heard }}</span>
-          <span v-else class="text-xs font-bold text-slate-400 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>{{ micListening ? 'Đang nghe… hãy đọc to từ trên thẻ' : 'Đang bật mic…' }}</span>
+          <span v-if="liveText" class="font-black text-indigo-600 break-words leading-tight" :class="liveText.length > 22 ? 'text-lg' : 'text-2xl'">{{ liveText }}<span class="animate-pulse">…</span></span>
+          <span v-else-if="speakResult && speakResult.pass" class="font-black text-emerald-600 break-words leading-tight" :class="speakResult.heard.length > 22 ? 'text-lg' : 'text-2xl'">{{ speakResult.heard }} <i class="fa-solid fa-circle-check text-xl"></i></span>
+          <span v-else-if="speakResult" class="font-black text-rose-500 break-words leading-tight" :class="speakResult.heard.length > 22 ? 'text-lg' : 'text-2xl'">{{ speakResult.heard }}</span>
+          <span v-else class="text-xs font-bold text-slate-400 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>{{ micListening ? (isFlipped ? 'Đang nghe… đọc to từ hoặc câu ví dụ' : 'Đang nghe… hãy đọc to từ trên thẻ') : 'Đang bật mic…' }}</span>
         </div>
         <div v-if="speakResult && !speakResult.pass && !liveText" class="text-xs font-semibold text-slate-500">Máy nghe được như trên · chưa khớp, thử đọc lại nhé.</div>
-        <button v-if="speakResult && !speakResult.pass && !liveText && speakTries >= 3" @click="micAdvance" class="ui-press text-[11px] font-extrabold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-full">{{ studyMode === 'classic' ? 'Bỏ qua →' : 'Bỏ qua · lật thẻ' }}</button>
+        <button v-if="speakResult && !speakResult.pass && !liveText && speakTries >= 3 && (!isFlipped || studyMode === 'classic')" @click="micAdvance" class="ui-press text-[11px] font-extrabold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-full">{{ isFlipped ? 'Bỏ qua →' : 'Bỏ qua · lật thẻ' }}</button>
         <p class="text-[10px] text-slate-400 leading-snug">Dùng nhận dạng giọng nói của trình duyệt (âm thanh gửi cho Google, cần có mạng). Chỉ là độ khớp để tham khảo.</p>
       </div>
 
@@ -4048,26 +4048,36 @@ createApp({
       }
       return { pct: best, heard: (bestHeard || '').trim(), matched: bestMatched };
     };
-    const micAdvance = () => {   // classic: sang thẻ sau; smart: lật thẻ để học viên tự chọn mức nhớ (đọc đúng chưa chứng tỏ đã nhớ nghĩa)
+    let wordOk = false, sentOk = false;   // thẻ đang học: đã đọc đúng từ / câu ví dụ chưa
+    const micAdvance = () => {   // nút "Bỏ qua": mặt trước -> lật thẻ để xem câu ví dụ; mặt nghĩa (Classic) -> sang thẻ sau
       clearTimeout(passTimer);
       if (currentScreen.value !== 'study_flashcard' || isSwiping.value) return;
-      if (studyMode.value === 'classic') nextClassicCard(); else if (!isFlipped.value) flipCard();
+      if (!isFlipped.value) flipCard(); else if (studyMode.value === 'classic') nextClassicCard();
     };
-    const micPass = (m, card) => {
-      liveText.value = ''; speakResult.value = { pct: m.pct, heard: m.matched || m.heard, pass: true };
+    const micPass = (m, card, kind) => {
+      liveText.value = ''; speakTries.value = 0;
+      speakResult.value = { pct: m.pct, heard: kind === 'sentence' ? (m.heard || m.matched) : (m.matched || m.heard), pass: true, kind };
+      if (kind === 'sentence') { sentOk = true; wordOk = true; } else wordOk = true;
       clearTimeout(passTimer); const key = card.key;
-      passTimer = setTimeout(() => { if (currentCard.value && currentCard.value.key === key) micAdvance(); }, 1000);
+      passTimer = setTimeout(() => {
+        if (!currentCard.value || currentCard.value.key !== key || currentScreen.value !== 'study_flashcard' || isSwiping.value) return;
+        if (kind === 'sentence') { if (studyMode.value === 'classic') nextClassicCard(); else if (!isFlipped.value) flipCard(); }   // đọc xong câu: Classic sang thẻ sau, Thông minh ở lại để tự chọn mức nhớ
+        else if (!isFlipped.value) flipCard();   // đọc đúng từ rồi thì lật thẻ để đọc tiếp câu ví dụ
+      }, 1000);
     };
     const onMicResult = (e) => {
       if (currentScreen.value !== 'study_flashcard' || isSwiping.value || micHold) return;   // mặt trước hay mặt nghĩa đều nhận dạng
       const card = currentCard.value; if (!card || !card.term) return;
-      if (speakResult.value && speakResult.value.pass) return;
+      if (sentOk) return;
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         const alts = []; for (let k = 0; k < r.length; k++) alts.push(r[k].transcript);
+        if (card.example) { const ms = matchPct(alts, card.example); if (ms.pct >= PASS_PCT) { micPass(ms, card, 'sentence'); return; } }   // đọc cả câu ví dụ (cũng tính là đã đọc từ)
         const m = matchPct(alts, card.term);
-        if (m.pct >= PASS_PCT) { if (r.isFinal) speakTries.value++; micPass(m, card); return; }   // đủ khớp (kể cả khi còn đang nói) -> báo đúng ngay
+        const wordOnly = normSp(alts[0] || '').length <= normSp(card.term).length + 2;   // chỉ đọc đúng từ, không phải cả câu
+        if (!wordOk && m.pct >= PASS_PCT) { if (r.isFinal) speakTries.value = 0; micPass(m, card, 'word'); return; }
+        if (wordOk && m.pct >= PASS_PCT && wordOnly) { if (r.isFinal) liveText.value = ''; continue; }   // đã đúng từ rồi, đọc lặp từ thì bỏ qua
         if (r.isFinal) { speakTries.value++; liveText.value = ''; interim = ''; speakResult.value = { pct: m.pct, heard: (alts[0] || m.heard || '').trim(), pass: false }; }   // sai: hiện đúng chữ máy nghe được
         else interim = alts[0] || '';
       }
@@ -4078,7 +4088,7 @@ createApp({
       micOn.value = false; micListening.value = false; micHold = false;
       clearTimeout(micRestartTimer); clearTimeout(passTimer); clearTimeout(holdTimer);
       try { if (rec) rec.abort(); } catch (e) {}
-      speakResult.value = null; speakTries.value = 0; liveText.value = '';
+      speakResult.value = null; speakTries.value = 0; liveText.value = ''; wordOk = false; sentOk = false;
     };
     const micStart = () => {
       if (!rec) {
@@ -4106,7 +4116,7 @@ createApp({
           : 'Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy đổi sang Chrome hoặc Edge (Android hoặc máy tính) để dùng chức năng này.');
         return;
       }
-      micOn.value = true; speakResult.value = null; speakTries.value = 0; liveText.value = ''; micHold = false; micStart();
+      micOn.value = true; speakResult.value = null; speakTries.value = 0; liveText.value = ''; wordOk = false; sentOk = false; micHold = false; micStart();
     };
     const micPauseForSpeak = () => {
       if (!micOn.value) return;
@@ -4119,7 +4129,7 @@ createApp({
       if (micOn.value) { clearTimeout(micRestartTimer); micRestartTimer = setTimeout(() => { if (micOn.value && !micHold) micRun(); }, 400); }
     };
     watch(currentScreen, (v) => { if (v !== 'study_flashcard') micStop(); });
-    watch(currentCardIndex, () => { speakResult.value = null; speakTries.value = 0; liveText.value = ''; clearTimeout(passTimer); });
+    watch(currentCardIndex, () => { speakResult.value = null; speakTries.value = 0; liveText.value = ''; wordOk = false; sentOk = false; clearTimeout(passTimer); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && micOn.value) micStop(); });
 
     // ===== BẮT ĐẦU PHIÊN =====
